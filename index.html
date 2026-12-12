@@ -9,6 +9,13 @@
 <meta property="og:title" content="خطة المذاكرة اليومية">
 <meta property="og:description" content="افتح الصفحة وشوف المطلوب منك النهاردة لحد آخر امتحان.">
 <meta property="og:type" content="website">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="المذاكرة">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>خطة المذاكرة | امتحانات ديسمبر ويناير</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -222,6 +229,39 @@ details.all[open] summary::after{content:"–"}
 .exam-list .t{flex:1;font-weight:500;font-size:15px}
 .exam-list .d{font-size:13px;color:var(--muted);text-align:end}
 
+
+/* ---------- نافذة التثبيت ---------- */
+.sheet-back{
+  position:fixed;inset:0;z-index:20;background:rgba(10,14,30,.55);
+  display:flex;align-items:flex-end;justify-content:center;
+}
+.sheet-back[hidden]{display:none}
+.sheet{
+  width:100%;max-width:560px;background:var(--surface);color:var(--ink);
+  border-radius:24px 24px 0 0;padding:24px 22px calc(22px + env(safe-area-inset-bottom,0px));
+  text-align:center;box-shadow:0 -12px 40px rgba(0,0,0,.25);
+}
+.sheet img{width:76px;height:76px;border-radius:18px;box-shadow:0 6px 18px rgba(30,40,120,.3)}
+.sheet h2{font-size:20px;font-weight:700;margin-top:14px;line-height:1.5}
+.sheet p{font-size:15px;color:var(--muted);margin-top:6px}
+.sheet ol{text-align:start;margin:14px 0 0;padding-inline-start:22px;display:grid;gap:8px;font-size:15px}
+.sheet .btns{display:grid;gap:10px;margin-top:20px}
+.sheet .btns button{min-height:50px;border-radius:var(--r-md);font-weight:600;font-size:16px}
+.sheet .yes{background:var(--indigo);color:#fff}
+@media (prefers-color-scheme:dark){.sheet .yes{color:#0E1424}}
+.sheet .no{background:transparent;border:1px solid var(--line)}
+.install-link{
+  margin-top:10px;min-height:44px;padding:0 18px;border-radius:999px;
+  border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:600;
+}
+.install-link[hidden]{display:none}
+.toast{
+  position:fixed;inset-inline:18px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:30;
+  max-width:420px;margin-inline:auto;padding:12px 16px;border-radius:var(--r-md);
+  background:var(--ink);color:var(--bg);text-align:center;font-weight:500;
+}
+.toast[hidden]{display:none}
+
 /* ---------- التنقل السفلي ---------- */
 nav.bar{
   position:fixed;inset-inline:0;bottom:0;z-index:5;
@@ -277,8 +317,35 @@ footer{margin-top:30px;text-align:center;font-size:12px;color:var(--muted)}
     <ul class="exam-list" id="examList" style="margin-top:12px"></ul>
   </details>
 
-  <footer>بالتوفيق للجميع 🤍</footer>
+  <footer>
+    <button type="button" class="install-link" id="installLink" hidden>📲 ثبّت كتطبيق على موبايلك</button>
+    <div style="margin-top:12px">بالتوفيق للجميع 🤍</div>
+  </footer>
 </div>
+
+<div class="sheet-back" id="installSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instTitle">
+    <img src="icon-192.png" alt="" width="76" height="76">
+    <h2 id="instTitle">تثبّت «خطة المذاكرة» كتطبيق؟</h2>
+    <div id="instBody">
+      <p>هتفتحها من شاشة موبايلك زي أي تطبيق، وتشتغل حتى لو النت ضعيف.</p>
+      <div class="btns">
+        <button type="button" class="yes" id="instYes">نعم، ثبّته</button>
+        <button type="button" class="no" id="instNo">مش دلوقتي</button>
+      </div>
+    </div>
+    <div id="instIos" hidden>
+      <p>على الآيفون التثبيت بيتم يدويًا من متصفح Safari:</p>
+      <ol>
+        <li>اضغط زر المشاركة (المربع اللي فيه سهم لفوق) في شريط Safari.</li>
+        <li>اختار «إضافة إلى الشاشة الرئيسية».</li>
+        <li>اضغط «إضافة» وهتلاقي التطبيق على شاشتك.</li>
+      </ol>
+      <div class="btns"><button type="button" class="yes" id="instOk">تمام</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <nav class="bar" aria-label="التنقل بين الأيام">
   <div class="in">
@@ -634,6 +701,80 @@ window.addEventListener('hashchange',()=>{
 
 renderExamList();
 render(false);
+})();
+</script>
+
+<script>
+/* ===== تثبيت التطبيق (PWA) ===== */
+(function(){
+'use strict';
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('./sw.js').catch(function(){});
+  });
+}
+const $=id=>document.getElementById(id);
+const standalone = ()=>window.matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+let deferred=null, shownThisLoad=false;
+const KEY='install-asked-at', COOLDOWN=3*864e5;
+
+function lastAsk(){try{return +localStorage.getItem(KEY)||0}catch(e){return 0}}
+function markAsk(){try{localStorage.setItem(KEY,String(Date.now()))}catch(e){}}
+function canInstall(){ return !standalone() && (deferred || isIOS); }
+
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.hidden=false;
+  setTimeout(()=>{t.hidden=true},3500);
+}
+function openSheet(){
+  $('instBody').hidden=false; $('instIos').hidden=true;
+  $('installSheet').hidden=false;
+  $('instYes').focus();
+}
+function closeSheet(){ $('installSheet').hidden=true; }
+function refreshLink(){ $('installLink').hidden=!canInstall(); }
+
+function maybeAuto(){
+  if(shownThisLoad || !canInstall()) return;
+  if(Date.now()-lastAsk()<COOLDOWN) return;
+  shownThisLoad=true;
+  openSheet();
+}
+
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();
+  deferred=e;
+  refreshLink();
+  setTimeout(maybeAuto,1200);
+});
+window.addEventListener('appinstalled',function(){
+  deferred=null; closeSheet(); refreshLink();
+  toast('اتثبّت التطبيق ✓ هتلاقيه على شاشتك');
+});
+
+$('instYes').addEventListener('click',function(){
+  if(deferred){
+    closeSheet();
+    deferred.prompt();
+    deferred.userChoice.then(function(c){
+      if(c.outcome!=='accepted') markAsk();
+      deferred=null; refreshLink();
+    });
+  }else if(isIOS){
+    $('instBody').hidden=true; $('instIos').hidden=false;
+    $('instOk').focus();
+    markAsk();
+  }
+});
+$('instNo').addEventListener('click',function(){ markAsk(); closeSheet(); });
+$('instOk').addEventListener('click',closeSheet);
+$('installSheet').addEventListener('click',function(e){ if(e.target===this){ markAsk(); closeSheet(); } });
+document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !$('installSheet').hidden){ markAsk(); closeSheet(); } });
+$('installLink').addEventListener('click',openSheet);
+
+refreshLink();
+if(isIOS) setTimeout(maybeAuto,1500);
 })();
 </script>
 </body>
